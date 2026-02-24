@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DonutSMP Auction House</title>
+  <style>
+    :root {
+      --bg: #1a1a2e;
+      --surface: #16213e;
+      --card: #0f3460;
+      --accent: #e94560;
+      --accent2: #f5a623;
+      --text: #eaeaea;
+      --text-dim: #8892a4;
+      --green: #4caf50;
+      --border: #233554;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 2px solid var(--accent);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    header h1 span { color: var(--accent); }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .auto-refresh {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+
+    .auto-refresh input { accent-color: var(--accent); }
+
+    .status {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 12px;
+      background: var(--card);
+    }
+
+    .status.ok { color: var(--green); }
+    .status.err { color: var(--accent); }
+
+    .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
+
+    /* Stats cards */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+    }
+
+    .stat-card .label {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-card .value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-top: 0.25rem;
+    }
+
+    .stat-card .value.price { color: var(--accent2); }
+    .stat-card .value.count { color: var(--green); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1rem;
+    }
+
+    .tab {
+      padding: 0.6rem 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      transition: all 0.2s;
+    }
+
+    .tab:first-child { border-radius: 8px 0 0 8px; }
+    .tab:last-child { border-radius: 0 8px 8px 0; }
+
+    .tab.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .controls input[type="text"] {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .controls input[type="text"]:focus { border-color: var(--accent); }
+
+    .controls select {
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .controls button {
+      padding: 0.55rem 1.25rem;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.9rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.85; }
+
+    /* Listings grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      transition: border-color 0.2s, transform 0.15s;
+    }
+
+    .item-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.5rem;
+    }
+
+    .item-name {
+      font-weight: 700;
+      font-size: 1rem;
+      word-break: break-word;
+    }
+
+    .item-price {
+      color: var(--accent2);
+      font-weight: 700;
+      font-size: 1.1rem;
+      white-space: nowrap;
+      margin-left: 0.5rem;
+    }
+
+    .item-id {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      font-family: monospace;
+    }
+
+    .item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.6rem;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--text-dim);
+    }
+
+    .badge.qty { color: var(--green); }
+    .badge.time { color: var(--accent); }
+    .badge.enchant { color: #bb86fc; }
+    .badge.seller { color: #03dac6; }
+
+    .item-enchants {
+      margin-top: 0.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .item-lore {
+      margin-top: 0.5rem;
+      font-size: 0.75rem;
+      color: #a78bfa;
+      font-style: italic;
+      line-height: 1.4;
+    }
+
+    /* Transactions table */
+    .tx-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .tx-table th {
+      background: var(--card);
+      padding: 0.75rem 1rem;
+      text-align: left;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+    }
+
+    .tx-table td {
+      padding: 0.65rem 1rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    .tx-table tr:last-child td { border-bottom: none; }
+    .tx-table tr:hover td { background: rgba(233, 69, 96, 0.05); }
+
+    /* Pagination */
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 1.5rem;
+    }
+
+    .pagination button {
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .pagination button:hover { border-color: var(--accent); }
+    .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .pagination span { font-size: 0.9rem; color: var(--text-dim); }
+
+    .loading {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-dim);
+      font-size: 1rem;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-dim);
+    }
+
+    @media (max-width: 600px) {
+      header { flex-direction: column; gap: 0.75rem; }
+      .grid { grid-template-columns: 1fr; }
+      .controls { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>&#127849; <span>DonutSMP</span> Auction House</h1>
+  <div class="header-right">
+    <label class="auto-refresh">
+      <input type="checkbox" id="autoRefresh"> Auto-refresh (30s)
+    </label>
+    <span class="status" id="status">Loading...</span>
+  </div>
+</header>
+
+<div class="container">
+  <div class="stats" id="stats">
+    <div class="stat-card"><div class="label">Total Listings</div><div class="value count" id="statListings">—</div></div>
+    <div class="stat-card"><div class="label">Lowest Price</div><div class="value price" id="statLow">—</div></div>
+    <div class="stat-card"><div class="label">Highest Price</div><div class="value price" id="statHigh">—</div></div>
+    <div class="stat-card"><div class="label">Average Price</div><div class="value price" id="statAvg">—</div></div>
+    <div class="stat-card"><div class="label">Unique Sellers</div><div class="value count" id="statSellers">—</div></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="listings">Listings</div>
+    <div class="tab" data-tab="transactions">Recent Sales</div>
+  </div>
+
+  <!-- Listings view -->
+  <div id="listingsView">
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="Search items (e.g. diamond, netherite)...">
+      <select id="sortSelect">
+        <option value="recently_listed">Recently Listed</option>
+        <option value="lowest_price">Lowest Price</option>
+        <option value="highest_price">Highest Price</option>
+        <option value="last_listed">Last Listed</option>
+      </select>
+      <button id="searchBtn">Search</button>
+    </div>
+    <div class="grid" id="listingsGrid"></div>
+    <div class="pagination" id="listingsPag"></div>
+  </div>
+
+  <!-- Transactions view -->
+  <div id="transactionsView" style="display:none;">
+    <div style="overflow-x:auto;">
+      <table class="tx-table" id="txTable">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Qty</th>
+            <th>Price</th>
+            <th>Seller</th>
+            <th>Date Sold</th>
+          </tr>
+        </thead>
+        <tbody id="txBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="txPag"></div>
+  </div>
+</div>
+
+<script>
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
+
+  let listingsPage = 1;
+  let txPage = 1;
+  let autoRefreshInterval = null;
+
+  // Format price with commas
+  function fmtPrice(n) {
+    if (n == null) return '—';
+    return '$' + Number(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+
+  // Format seconds to human-readable time
+  function fmtTime(seconds) {
+    if (!seconds || seconds <= 0) return 'Expired';
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m`;
+  }
+
+  // Format unix millis to date string
+  function fmtDate(ms) {
+    if (!ms) return '—';
+    return new Date(ms).toLocaleDateString(undefined, {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  // Build enchantment badges
+  function enchantBadges(enchants) {
+    if (!enchants?.enchantments?.levels) return '';
+    const levels = enchants.enchantments.levels;
+    return Object.entries(levels).map(([name, lvl]) => {
+      const display = name.replace('minecraft:', '').replace(/_/g, ' ');
+      return `<span class="badge enchant">${display} ${lvl}</span>`;
+    }).join('');
+  }
+
+  // Render lore lines
+  function renderLore(lore) {
+    if (!lore || lore.length === 0) return '';
+    // Strip Minecraft color codes (§ followed by a char)
+    const cleaned = lore.map(l => l.replace(/§./g, '').trim()).filter(Boolean);
+    if (cleaned.length === 0) return '';
+    return `<div class="item-lore">${cleaned.join('<br>')}</div>`;
+  }
+
+  function setStatus(ok, text) {
+    const el = $('#status');
+    el.textContent = text;
+    el.className = ok ? 'status ok' : 'status err';
+  }
+
+  // ---- Listings ----
+  async function fetchListings() {
+    const search = $('#searchInput').value.trim();
+    const sort = $('#sortSelect').value;
+
+    const params = new URLSearchParams({page: listingsPage, sort});
+    if (search) params.set('search', search);
+
+    const grid = $('#listingsGrid');
+    grid.innerHTML = '<div class="loading">Loading listings...</div>';
+
+    try {
+      const resp = await fetch(`/api/listings?${params}`);
+      const data = await resp.json();
+
+      if (data.error) {
+        grid.innerHTML = `<div class="empty">Error: ${data.error}</div>`;
+        setStatus(false, 'API Error');
+        return;
+      }
+
+      const items = data.result || [];
+      updateStats(items);
+
+      if (items.length === 0) {
+        grid.innerHTML = '<div class="empty">No listings found.</div>';
+        setStatus(true, `Page ${listingsPage} — 0 items`);
+        renderPagination('listingsPag', listingsPage, items.length, (p) => { listingsPage = p; fetchListings(); });
+        return;
+      }
+
+      grid.innerHTML = items.map(entry => {
+        const item = entry.item || {};
+        const displayName = item.display_name || item.id || 'Unknown Item';
+        const enchants = enchantBadges(item.enchants);
+        const lore = renderLore(item.lore);
+
+        return `
+          <div class="item-card">
+            <div class="item-header">
+              <div>
+                <div class="item-name">${esc(displayName)}</div>
+                <div class="item-id">${esc(item.id || '')}</div>
+              </div>
+              <div class="item-price">${fmtPrice(entry.price)}</div>
+            </div>
+            <div class="item-meta">
+              <span class="badge qty">x${item.count || 1}</span>
+              <span class="badge time">⏱ ${fmtTime(entry.time_left)}</span>
+              <span class="badge seller">👤 ${esc(entry.seller?.name || 'Unknown')}</span>
+            </div>
+            ${enchants ? `<div class="item-enchants">${enchants}</div>` : ''}
+            ${lore}
+          </div>
+        `;
+      }).join('');
+
+      setStatus(true, `Page ${listingsPage} — ${items.length} items`);
+      renderPagination('listingsPag', listingsPage, items.length, (p) => { listingsPage = p; fetchListings(); });
+    } catch (e) {
+      grid.innerHTML = `<div class="empty">Failed to fetch: ${e.message}</div>`;
+      setStatus(false, 'Connection Error');
+    }
+  }
+
+  function updateStats(items) {
+    if (!items || items.length === 0) {
+      $('#statListings').textContent = '0';
+      $('#statLow').textContent = '—';
+      $('#statHigh').textContent = '—';
+      $('#statAvg').textContent = '—';
+      $('#statSellers').textContent = '0';
+      return;
+    }
+
+    const prices = items.map(i => i.price).filter(p => p != null);
+    const sellers = new Set(items.map(i => i.seller?.name).filter(Boolean));
+
+    $('#statListings').textContent = items.length;
+    $('#statLow').textContent = prices.length ? fmtPrice(Math.min(...prices)) : '—';
+    $('#statHigh').textContent = prices.length ? fmtPrice(Math.max(...prices)) : '—';
+    $('#statAvg').textContent = prices.length
+      ? fmtPrice(prices.reduce((a, b) => a + b, 0) / prices.length)
+      : '—';
+    $('#statSellers').textContent = sellers.size;
+  }
+
+  // ---- Transactions ----
+  async function fetchTransactions() {
+    const body = $('#txBody');
+    body.innerHTML = '<tr><td colspan="5" class="loading">Loading transactions...</td></tr>';
+
+    try {
+      const resp = await fetch(`/api/transactions?page=${txPage}`);
+      const data = await resp.json();
+
+      if (data.error) {
+        body.innerHTML = `<tr><td colspan="5" class="empty">Error: ${data.error}</td></tr>`;
+        return;
+      }
+
+      const items = data.result || [];
+
+      if (items.length === 0) {
+        body.innerHTML = '<tr><td colspan="5" class="empty">No transactions found.</td></tr>';
+        renderPagination('txPag', txPage, items.length, (p) => { txPage = p; fetchTransactions(); });
+        return;
+      }
+
+      body.innerHTML = items.map(tx => {
+        const item = tx.item || {};
+        const name = item.display_name || item.id || 'Unknown';
+        return `
+          <tr>
+            <td>${esc(name)}</td>
+            <td>${item.count || 1}</td>
+            <td style="color:var(--accent2);font-weight:600">${fmtPrice(tx.price)}</td>
+            <td>${esc(tx.seller?.name || 'Unknown')}</td>
+            <td>${fmtDate(tx.unixMillisDateSold)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      renderPagination('txPag', txPage, items.length, (p) => { txPage = p; fetchTransactions(); });
+    } catch (e) {
+      body.innerHTML = `<tr><td colspan="5" class="empty">Failed to fetch: ${e.message}</td></tr>`;
+    }
+  }
+
+  // ---- Pagination ----
+  function renderPagination(containerId, currentPage, itemCount, onPageChange) {
+    const container = $(`#${containerId}`);
+    // Assume there are more pages if we got results
+    const hasNext = itemCount > 0;
+    const hasPrev = currentPage > 1;
+
+    container.innerHTML = `
+      <button ${hasPrev ? '' : 'disabled'} id="${containerId}Prev">← Prev</button>
+      <span>Page ${currentPage}</span>
+      <button ${hasNext ? '' : 'disabled'} id="${containerId}Next">Next →</button>
+    `;
+
+    const prevBtn = $(`#${containerId}Prev`);
+    const nextBtn = $(`#${containerId}Next`);
+    if (prevBtn && hasPrev) prevBtn.onclick = () => onPageChange(currentPage - 1);
+    if (nextBtn && hasNext) nextBtn.onclick = () => onPageChange(currentPage + 1);
+  }
+
+  // ---- Tabs ----
+  $$('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      $$('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+
+      const target = tab.dataset.tab;
+      if (target === 'listings') {
+        $('#listingsView').style.display = '';
+        $('#transactionsView').style.display = 'none';
+      } else {
+        $('#listingsView').style.display = 'none';
+        $('#transactionsView').style.display = '';
+        fetchTransactions();
+      }
+    });
+  });
+
+  // Search on Enter
+  $('#searchInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { listingsPage = 1; fetchListings(); }
+  });
+
+  $('#searchBtn').addEventListener('click', () => { listingsPage = 1; fetchListings(); });
+
+  // Sort change triggers fetch
+  $('#sortSelect').addEventListener('change', () => { listingsPage = 1; fetchListings(); });
+
+  // Auto-refresh toggle
+  $('#autoRefresh').addEventListener('change', (e) => {
+    if (e.target.checked) {
+      autoRefreshInterval = setInterval(() => {
+        if ($('#listingsView').style.display !== 'none') fetchListings();
+        else fetchTransactions();
+      }, 30000);
+    } else {
+      clearInterval(autoRefreshInterval);
+      autoRefreshInterval = null;
+    }
+  });
+
+  // Escape HTML
+  function esc(s) {
+    if (!s) return '';
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  // Initial load
+  fetchListings();
+</script>
+
+</body>
+</html>
